@@ -1,0 +1,4 @@
+# Ajustements manuels (temps non mesure par le script), comptes dans les totaux par mois.
+# Copie ce fichier en wifi42_ajustements.txt pour l'utiliser.
+# Format : AAAA-MM  minutes  commentaire
+2026-12  120  exemple : 2h avant le debut du suivi
