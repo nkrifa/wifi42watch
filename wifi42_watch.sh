@@ -452,72 +452,97 @@ put() {  # put ligne colonne texte : ecrit dans le canevas CV (largeur CW), coup
 	CV[$r]="${CV[$r]:0:$x}${t}${CV[$r]:$((x + ${#t}))}"
 }
 
-a_glouton() {  # 7. le glouton mange un super bonbon, grossit et devore le fantome qui fuit
-	local CAND=28 EAT=-1 x t g px caught=0 bonus="" B=$'\033[34m'
-	local OR=() OC=() OT=() OK=(); FR=()
-	local HALF=() wt x0 REVEAL=0
-	halfbig "$TOT"; x0=$(((30 - wt) / 2))
-	add() { OR+=("$1"); OC+=("$2"); OT+=("$3"); OK+=("$4"); }
-	big() {  # big colonne ouverte(1/0) gauche(1/0)
-		local m; [ "$2" = 1 ] && m="<" || m="("
-		if [ "$3" = 1 ]; then add 0 "$1" " .-." "$C"; add 1 "$1" "${m}  |" "$C"; add 2 "$1" " '-'" "$C"
-		else add 0 "$1" ".-. " "$C"; add 1 "$1" "|  >" "$C"; add 2 "$1" "'-' " "$C"; fi
+a_glouton() {  # 7. le glouton (monstre a cornes) mange des bits, avale un grain de cafe et chasse le bug
+	local W=34 IW=32 x g t k s px FRT=() HALF=() wt x0 REVEAL=-1 EAT=-1 CAFE=24 bonus=""
+	halfbig "$TOT"; x0=$(((IW - wt) / 2))
+	# pixel art (3 lignes d'ecran = 6 pixels) ; . = transparent
+	# B contour  G corps  H cornes  W blanc (oeil, dents)  K noir  R bug  P points du bug
+	local GO=(".H...H.." "BGGGGGB." "BGGWKGGB" "BGGGGBW." "BGGGGBW." ".BBBBB..")      # bouche ouverte, vers la droite
+	local GC=(".H...H.." "BGGGGGB." "BGGWKGGB" "BGGGGGWB" "BGGGGGGB" ".BBBBBB.")      # bouche fermee
+	local BG=("......" "......" "K...K." ".RRRRK" "RPRPRR" "K.K.K.")                  # le bug, vers la droite
+	local BH=("......" "......" ".K.K.." ".RRRRK" "RPRPRR" ".K.K.K")                  # autre pas
+	rev() { local i o; for ((i = 0; i < ${#1}; i++)); do o="${1:$i:1}$o"; done; printf '%s' "$o"; }
+	pal() {  # pal mode lettre -> RGB (mode : n normal (jaune), d en feu (orange), p bug, f bug effraye)
+		case "$1$2" in
+			nB) RGB="120;85;10";; nG) RGB="250;215;55";; dB) RGB="120;30;10";; dG) RGB="255;105;35";;
+			?H) RGB="190;45;35";; ?W) RGB="245;245;245";; ?K) RGB="25;25;25";;
+			pR) RGB="225;50;50";; pP) RGB="30;30;30";; pK) RGB="40;40;40";;
+			fR) RGB="90;120;235";; fP) RGB="235;235;255";; fK) RGB="200;200;255";;
+		esac
 	}
-	frame() {  # dessine les objets, les points restants et le bonbon
-		local r c i hit line f=()
-		for ((r = 0; r < 3; r++)); do
-			line=""
-			for ((c = 0; c < 30; c++)); do
-				hit=""
-				for ((i = 0; i < ${#OR[@]}; i++)); do
-					if [ "${OR[$i]}" = $r ] && [ "${OC[$i]}" = $c ]; then
-						line+="${OK[$i]}${OT[$i]}${N}"; c=$((c + ${#OT[$i]} - 1)); hit=1; break
-					fi
-				done
-				[ -n "$hit" ] && continue
-				if [ $c -ge $x0 ] && [ $c -lt $((x0 + wt)) ] && [ $c -lt $REVEAL ]; then   # ton temps, derriere lui
-					line+="${Y}${HALF[$r]:$((c - x0)):1}${N}"; continue
-				fi
-				if [ $r = 1 ] && [ $c -gt $EAT ] && [ $((c % 2)) = 0 ]; then
-					[ $c = $CAND ] && line+="${R}O${N}" || line+="${D}.${N}"
-				else line+=" "; fi
-			done
-			f+=("$line")
+	# SP[id*24 + ligne*8 + colonne] : sprites deja colories (3 x 8 cases)
+	local SP=() id=0 rows r c a2 b2 ra
+	mk() {  # mk mode miroir(0/1) lignes... -> sprite numero id
+		local m=$1 mir=$2 R=() l; shift 2
+		for l in "$@"; do [ "$mir" = 1 ] && l=$(rev "$(printf '%-8s' "$l" | tr ' ' '.')"); R+=("$l"); done
+		for ((r = 0; r < 3; r++)); do for ((c = 0; c < 8; c++)); do
+			a2=${R[$((r * 2))]:$c:1}; b2=${R[$((r * 2 + 1))]:$c:1}; [ -z "$a2" ] && a2=.; [ -z "$b2" ] && b2=.
+			if [ "$a2" != . ] && [ "$b2" != . ]; then pal $m $a2; ra=$RGB; pal $m $b2; SP[$((id * 24 + r * 8 + c))]=$'\033[38;2;'"$ra"$';48;2;'"${RGB}m▀"$'\033[0m'
+			elif [ "$a2" != . ]; then pal $m $a2; SP[$((id * 24 + r * 8 + c))]=$'\033[38;2;'"${RGB}m▀"$'\033[0m'
+			elif [ "$b2" != . ]; then pal $m $b2; SP[$((id * 24 + r * 8 + c))]=$'\033[38;2;'"${RGB}m▄"$'\033[0m'; fi
+		done; done
+		id=$((id + 1))
+	}
+	# 0-1 glouton droite, 2-3 glouton gauche, 4-5 en feu droite, 6-7 en feu gauche, 8-9 bug droite, 10-11 bug effraye gauche
+	mk n 0 "${GO[@]}"; mk n 0 "${GC[@]}"; mk n 1 "${GO[@]}"; mk n 1 "${GC[@]}"
+	mk d 0 "${GO[@]}"; mk d 0 "${GC[@]}"; mk d 1 "${GO[@]}"; mk d 1 "${GC[@]}"
+	mk p 0 "${BG[@]}"; mk p 0 "${BH[@]}"; mk f 1 "${BG[@]}"; mk f 1 "${BH[@]}"
+	local WL=$'\033[38;5;61m' BEAN=$'\033[38;5;130m'
+	local TOPW BOTW; TOPW="${WL}╭$(rep ─ $IW)╮${N}"; BOTW="${WL}╰$(rep ─ $IW)╯${N}"
+	local CL=()
+	put_sp() {  # put_sp sprite colonne : pose le sprite dans les cases CL (couloir 3 x IW)
+		local r c n
+		for ((r = 0; r < 3; r++)); do for ((c = 0; c < 8; c++)); do
+			n=$(($2 + c)); [ $n -ge 0 ] && [ $n -lt $IW ] || continue
+			[ -n "${SP[$(($1 * 24 + r * 8 + c))]}" ] && CL[$((r * IW + n))]=${SP[$(($1 * 24 + r * 8 + c))]}
+		done; done
+	}
+	base() {  # le couloir : les bits restants, le grain de cafe, ton temps deja devoile
+		local r c ch
+		CL=()
+		for ((c = 0; c < IW; c++)); do
+			if [ $c -gt $EAT ] && [ $((c % 3)) = 1 ]; then
+				if [ $c = $CAFE ]; then CL[$((IW + c))]="${BEAN}●${N}"; else CL[$((IW + c))]="${D}$((c / 3 % 2))${N}"; fi
+			fi
+			if [ $c -lt $REVEAL ] && [ $c -ge $x0 ] && [ $c -lt $((x0 + wt)) ]; then
+				for r in 0 1 2; do ch=${HALF[$r]:$((c - x0)):1}; [ "$ch" = " " ] || CL[$((r * IW + c))]="${Y}${ch}${N}"; done
+			fi
 		done
-		FR+=("$(join "${f[@]}" "$(sp 18)${D}score${N} ${Y}${TOT}${N}${bonus}")")
-		OR=(); OC=(); OT=(); OK=()
 	}
-	# 1. il mange les points vers la droite, le fantome le poursuit
-	for ((x = 0; x < CAND; x++)); do
-		EAT=$((x - 1))
-		[ $((x % 2)) = 0 ] && add 1 $x "C" "$Y" || add 1 $x "c" "$Y"
-		[ $x -ge 6 ] && add 1 $((x - 6)) "&" "$M"
-		frame
+	emit() {  # assemble l'image : murs, couloir, ligne de score
+		local r c line f=("$TOPW")
+		for ((r = 0; r < 3; r++)); do
+			line="${WL}│${N}"
+			for ((c = 0; c < IW; c++)); do line+="${CL[$((r * IW + c))]:- }"; done
+			f+=("${line}${WL}│${N}")
+		done
+		f+=("$BOTW" "$(sp 20)${D}score${N} ${Y}${TOT}${N}${bonus}")
+		FR+=("$(join "${f[@]}")")
+	}
+	FR=()
+	# 1. il mange les bits vers la droite ; le bug le poursuit
+	for ((x = -6, k = 0; x <= CAFE - 6; x += 1, k++)); do
+		EAT=$((x + 5)); base; put_sp $((k % 2)) $x; put_sp $((8 + k % 2)) $((x - 9)); emit
 	done
-	# 2. il avale le super bonbon : change de couleur, grossit, se retourne
-	EAT=$CAND; g=$((CAND - 6))
-	add 1 $CAND "C" "$C"; add 1 $g "&" "$B"; frame
-	g=$((g - 1)); big $((CAND - 2)) 1 0; add 1 $g "&" "$B"; frame
-	g=$((g - 1)); big $((CAND - 2)) 0 1; add 1 $g "&" "$B"; frame
-	g=$((g - 1)); big $((CAND - 2)) 1 1; add 1 $g "&" "$B"; frame
-	# 3. le fantome (bleu, apeure) fuit vers la gauche ; le glouton ne le rattrape qu'au bout
-	px=$((CAND - 4)); t=0
-	while [ $px -gt $((g + 1)) ]; do
-		[ $g -gt 0 ] && g=$((g - 1)); add 1 $g "&" "$B"
-		px=$((px - 1)); big $px $((t % 2 == 0)) 1
-		frame; t=$((t + 1))
+	# 2. il avale le grain de cafe : il devient orange feu (clignote) et se retourne ; le bug a peur
+	g=$((CAFE - 15)); EAT=$CAFE
+	for k in 0 1 2 3; do base; put_sp $((k % 2 ? 1 : 5)) $((CAFE - 6)); put_sp $((8 + k % 2)) $g; emit; done
+	base; put_sp 6 $((CAFE - 6)); put_sp 10 $g; emit
+	# 3. le bug effraye s'enfuit vers la gauche ; le glouton en feu le rattrape au bord
+	px=$((CAFE - 6)); k=0
+	while [ $((px - g)) -gt 6 ]; do
+		[ $g -gt 0 ] && g=$((g - 1)); px=$((px - 1))
+		base; put_sp $((10 + k % 2)) $g; put_sp $((6 + k % 2)) $px; emit; k=$((k + 1))
 	done
-	# 4. il le mange (200 !)
-	bonus=" ${Y}+200${N}"
-	for k in 1 0 1; do add 1 $g "200" "$Y"; big $((g + 3)) $k 1; frame; done
-	# 5. il se retourne et repart vers la droite : ton temps apparait derriere lui
-	px=$((g + 3)); big $px 0 0; frame
-	for ((t = 0; px < 30; t++)); do
-		px=$((px + 2)); REVEAL=$px
-		big $px $((t % 2)) 0; frame
+	# 4. miam : +42
+	bonus=" ${Y}+42${N}"
+	for k in 0 1 0 1; do base; put_sp $((6 + k)) $px; CL[$((g + 2))]="${Y}+${N}"; CL[$((g + 3))]="${Y}4${N}"; CL[$((g + 4))]="${Y}2${N}"; emit; done
+	# 5. il redevient jaune, se retourne et repart vers la droite : ton temps apparait derriere lui
+	for ((k = 0; px < IW; k++)); do
+		px=$((px + 2)); REVEAL=$px; [ $((px + 5)) -gt $EAT ] && EAT=$((px + 5)); base; put_sp $((k % 2)) $px; emit   # il finit les bits au passage
 	done
-	REVEAL=30; frame; frame
-	H=4; DELAY=0.11; LOOPS=1
+	REVEAL=$IW; base; emit; emit; emit
+	H=6; DELAY=0.09; LOOPS=1
 }
 a_blocs() {  # 8. blocs : les blocs tombent et ecrivent l'heure
 	local F=("111101101101111" "010110010010111" "111001111100111" "111001111001111" "101101111001001"
