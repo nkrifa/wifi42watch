@@ -80,15 +80,17 @@ animation ne tient pas, la suivante est essayée.
 | 4 | Voilier | il heurte un iceberg, le mât casse, il coule (avant, milieu, arrière), puis la voile ressort avec ton temps |
 | 5 | Machine à sous | guirlande et enseigne ; les rouleaux s'arrêtent sur ton temps ; pièces au-delà de 8h |
 | 6 | Chat | il bondit sur une pelote qui roule et écrit ton temps en laine |
-| 7 | Glouton | il mange un super bonbon, grossit, rattrape le fantôme et dévoile ton temps |
+| 7 | Glouton | en pixel art : un monstre à cornes jaune mange des bits, avale un grain de café et chasse le bug, puis dévoile ton temps |
 | 8 | Blocs | des blocs de couleur tombent et écrivent ton temps |
 | 9 | Pluie de code | défilement sans fin jusqu'à la minute suivante, ton temps au milieu |
 | 10 | Feu d'artifice | un bouquet (deux au-delà de 8h), puis ton temps |
 | 11 | Pong | échange de 3 à 11 coups, tirs directs ou à rebonds, vitesse au hasard ; « BUT ! » puis ton temps |
 | 12 | Aquarium | poissons et bulles |
 | 13 | Tetrominos | des pièces de 4 cases tombent dans un ordre au hasard et construisent ton temps |
-| 14 | Duel | deux samouraïs dans les hautes herbes ; l'un s'écroule, ton temps au-dessus de lui ; le vainqueur rengaine |
+| 14 | Duel | deux samouraïs en ASCII dans les hautes herbes ; l'un s'écroule, ton temps au-dessus de lui ; le vainqueur rengaine |
 | 15 | Akita | en pixel art : il rapporte l'os, la main le lance, il revient en tirant ton temps |
+| 16 | Duel sous la lune | en pixel art : deux rōnin (indigo et cramoisi) sous la pleine lune ; éclair, le vaincu s'écroule, le vainqueur rengaine |
+| 17 | Duel avec ton image | comme le 16, avec une image de ton choix (voir plus bas) ; sautée si aucune image n'est convertie |
 
 ## Réglages
 
@@ -101,6 +103,10 @@ animation ne tient pas, la suivante est essayée.
   `wifi42_ajustements.txt` pour ajouter du temps non mesuré à un mois
   (format `AAAA-MM minutes commentaire`). Il est compté dans les totaux du
   mois, pas dans les moyennes.
+
+- **Image du duel n° 17** : `./wifi42_image.py ton_image.png` convertit le
+  personnage d'une image PNG (sur fond uni) en pixels dans `wifi42_image.txt`
+  (exclu du dépôt). Son adversaire est la même image, retournée et recolorée.
 
 ## Prérequis et limites
 

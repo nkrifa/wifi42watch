@@ -4,7 +4,7 @@
 # Usage : wifi42_watch.sh --live   mode direct (ce que fait wifi42watch)
 #         wifi42_watch.sh --demo   enchaine toutes les animations sans pause (wifi42demo)
 #         wifi42_watch.sh          un seul affichage, animation au hasard
-#         wifi42_watch.sh 3        force l'animation n°3 (1 a 15)
+#         wifi42_watch.sh 3        force l'animation n°3 (1 a 17)
 DIR="${WIFI42_DIR:-$(cd "$(dirname "$0")" && pwd)}"
 LOG="$DIR/wifi42.log"
 export LC_ALL=fr_FR.UTF-8
@@ -67,13 +67,14 @@ read -r tmin first last mmeas mdays d1 d2 d3 d4 d5 d6 d7 < <(
 madj=$(grep -v '^#' "$ADJ" 2>/dev/null | awk -v mo="$MON" '$1 == mo { s += $2 } END { print s + 0 }')
 w7=$((d1 + d2 + d3 + d4 + d5 + d6 + d7))
 padr() { printf '%s%s' "$1" "$(sp $(($2 - ${#1})))"; }   # complete a droite (accents compris)
+cap() { printf '%s%s' "$(printf '%s' "${1:0:1}" | tr '[:lower:]' '[:upper:]')" "${1:1}"; }   # Majuscule initiale
 B=$'\033[1m'
 dashboard() {  # $1 = 0 complet, 1 sans lignes vides, 2 minimal
 	local scol=$G pct fill w=24 bar lv cells="" labs="" k v mname
 	[ "$ssid" = "42Paris" ] || scol=$R
-	echo "${D}──${N} ${scol}${ssid}${N} ${D}·${N} $(date '+%A %d/%m' | tr '[:upper:]' '[:lower:]') ${D}·${N} ${Y}$(date +%H:%M)${N} ${D}──${N}"
+	echo "${D}──${N} ${scol}${ssid}${N} ${D}·${N} $(cap "$(date +%A)") $(date +%d/%m) ${D}·${N} ${Y}$(date +%H:%M)${N} ${D}──${N}"
 	[ "$1" = 0 ] && echo
-	echo "$(padr "aujourd'hui" 12)${B}${G}$(printf '%6s' "$TOT")${N}   ${D}${first} → ${last}${N}"
+	echo "$(padr "Aujourd'hui" 12)${B}${G}$(printf '%6s' "$TOT")${N}   ${D}${first} → ${last}${N}"
 	pct=$((tmin * 100 / 480)); fill=$((tmin * w / 480)); [ $fill -gt $w ] && fill=$w
 	[ $pct -ge 100 ] && bar=$Y || bar=$G
 	echo "${bar}▕$(rep █ $fill)${N}${D}$(rep ░ $((w - fill)))${N}${bar}▏${N} ${bar}${pct} %${N}"
@@ -86,11 +87,11 @@ dashboard() {  # $1 = 0 complet, 1 sans lignes vides, 2 minimal
 			elif [ $v -ge 480 ]; then cells+="${Y}${lv[$k]}${lv[$k]}${N} "; else cells+="${G}${lv[$k]}${lv[$k]}${N} "; fi
 		done
 		for v in "${L7[@]}"; do labs+="$v "; done
-		echo "$(padr "7 jours" 12)$(printf '%6s' "$(hm $w7)")   ${cells}"
+		echo "$(padr "7 Jours" 12)$(printf '%6s' "$(hm $w7)")   ${cells}"
 		echo "$(sp 21)${D}${labs}${N}"
 	fi
-	mname=$(date +%B)
-	echo "$(padr "$mname" 12)$(printf '%6s' "$(hm $((mmeas + madj)))")   ${D}${mdays} j · moy. $(hm $((mdays > 0 ? mmeas / mdays : 0)))${N}"
+	mname=$(cap "$(date +%B)")
+	echo "$(padr "$mname" 12)$(printf '%6s' "$(hm $((mmeas + madj)))")   ${D}${mdays} j · Moy. $(hm $((mdays > 0 ? mmeas / mdays : 0)))${N}"
 }
 report=""
 for try in 0 1 2; do
@@ -819,6 +820,77 @@ a_tetromino() {  # 13. tetrominos : des tetrominos tombent un par un et construi
 	FALL=" "; shot
 	H=7; DELAY=0.04; LOOPS=1
 }
+# ---------- moteur de pixels (2 pixels par case avec les demi-blocs, couleurs exactes) ----------
+# PB[y*PW + x] = "r;g;b" (vide = transparent) ; les sprites sont precalcules en listes "dx,dy,rgb"
+px_def() {  # px_def id fonction_palette miroir(0/1) lignes... : SPL[id] = pixels du sprite
+	local id=$1 pf=$2 mir=$3 l y=0 x ch out="" w=0; shift 3
+	for l in "$@"; do [ ${#l} -gt $w ] && w=${#l}; done
+	for l in "$@"; do
+		for ((x = 0; x < ${#l}; x++)); do
+			ch=${l:$x:1}; [ "$ch" = . ] && continue
+			$pf "$ch"; [ "$mir" = 1 ] && out+="$((w - 1 - x)),$y,$RGB " || out+="$x,$y,$RGB "
+		done
+		y=$((y + 1))
+	done
+	SPL[$id]=$out; SPW[$id]=$w
+}
+px_spr() {  # px_spr id x y : pose le sprite dans PB
+	local e dx dy r X Y
+	for e in ${SPL[$1]}; do
+		dx=${e%%,*}; r=${e#*,}; dy=${r%%,*}; X=$(($2 + dx)); Y=$(($3 + dy))
+		[ $X -ge 0 ] && [ $X -lt $PW ] && [ $Y -ge 0 ] && [ $Y -lt $PH ] && PB[$((Y * PW + X))]=${r#*,}
+	done
+}
+px_tot() {  # px_tot x y rgb : ton temps (HALF) en pixels
+	local r c ch
+	for r in 0 1 2; do for ((c = 0; c < wt; c++)); do
+		ch=${HALF[$r]:$c:1}
+		case $ch in "▀") PB[$((($2 + r * 2) * PW + $1 + c))]=$3;; "▄") PB[$((($2 + r * 2 + 1) * PW + $1 + c))]=$3;;
+			"█") PB[$((($2 + r * 2) * PW + $1 + c))]=$3; PB[$((($2 + r * 2 + 1) * PW + $1 + c))]=$3;; esac
+	done; done
+}
+px_bg() {  # px_bg tableau : PB = copie du decor en gardant les positions ("${T[@]}" les renumeroterait)
+	local i; eval 'PB=(); for i in "${!'$1'[@]}"; do PB[$i]=${'$1'[$i]}; done'
+}
+px_rows() {  # PB -> PXR (lignes d'ecran)
+	local r c a b line
+	PXR=()
+	for ((r = 0; r < PH / 2; r++)); do
+		line=""
+		for ((c = 0; c < PW; c++)); do
+			a=${PB[$((r * 2 * PW + c))]}; b=${PB[$(((r * 2 + 1) * PW + c))]}
+			if [ -n "$a" ] && [ -n "$b" ]; then line+=$'\033[38;2;'"$a"$';48;2;'"${b}m▀"$'\033[0m'
+			elif [ -n "$a" ]; then line+=$'\033[38;2;'"${a}m▀"$'\033[0m'
+			elif [ -n "$b" ]; then line+=$'\033[38;2;'"${b}m▄"$'\033[0m'
+			else line+=" "; fi
+		done
+		PXR+=("$line")
+	done
+}
+
+# style ronin : palettes indigo (bleu) et cramoisi (rouge)
+ron_pal_b() { case $1 in A) RGB="45;70;140";; a) RGB="28;42;95";; l) RGB="90;125;195";; H) RGB="40;62;125";; h) RGB="70;100;170";;
+	K) RGB="35;45;70";; k) RGB="80;95;140";; S) RGB="235;220;185";; O) RGB="160;100;55";; b) RGB="110;65;35";; o) RGB="25;20;25";;
+	L) RGB="215;225;240";; T) RGB="60;40;35";; g) RGB="190;160;80";; s) RGB="20;20;30";; esac; }
+ron_pal_r() { case $1 in A) RGB="150;40;45";; a) RGB="95;22;30";; l) RGB="210;95;95";; H) RGB="130;35;40";; h) RGB="180;70;70";;
+	K) RGB="45;30;35";; k) RGB="110;70;80";; *) ron_pal_b "$1";; esac; }
+# decor commun des duels en pixel art : pleine lune blanche avec ses crateres, sol, herbes qui ondulent, petales
+MOON="235;235;225" CRA="200;200;190" FLASH="255;255;255"
+moon_bg() {  # remplit BGP (34 x 14)
+	local x y i
+	for ((y = 0; y < PH; y++)); do for ((x = 0; x < PW; x++)); do
+		[ $(((x - 17) * (x - 17) + (y - 5) * (y - 5))) -le 22 ] && BGP[$((y * PW + x))]=$MOON
+	done; done
+	for i in "15 3" "18 4" "16 7" "19 7" "14 5"; do set -- $i; BGP[$(($2 * PW + $1))]=$CRA; done
+	for ((x = 0; x < PW; x++)); do BGP[$((13 * PW + x))]="55;105;50"; done
+}
+moon_scene() {  # moon_scene t eclair(0/1) : PB = decor anime
+	local i x
+	px_bg BGP
+	[ "$2" = 1 ] && for i in "${!PB[@]}"; do [ "${PB[$i]}" = $MOON ] || [ "${PB[$i]}" = $CRA ] && PB[$i]=$FLASH; done
+	for ((x = 0; x < PW; x++)); do [ $(((x + $1) % 5)) = 0 ] && PB[$((12 * PW + x))]="85;150;70"; done
+	for i in 0 1 2; do x=$(((30 - $1 * 2 + i * 11) % 34)); [ $x -lt 0 ] && x=$((x + 34)); PB[$(((((i * 4 + $1 / 2) % 11) + 1) * PW + x))]="235;160;195"; done
+}
 a_duel() {  # 14. duel de samourais : immobiles, ils s'elancent, se croisent... l'un s'ecroule
 	local W=34 k t lx rx lose i petals pr pc
 	# sprites (5 lignes) : g = samourai de gauche (regarde a droite), d = celui de droite
@@ -985,36 +1057,57 @@ a_akita() {  # 15. un akita en pixel art rapporte l'os, la main le lance, il rev
 			put $1 $(($2 + i)) "$ch"; put $(($1 + 7)) $(($2 + i)) "$4"
 		done
 	}
+	# la main et l'os en pixel art, dans un calque de pixels LP[y*W + x] (sous le chien)
+	# main : C manche, c poignet, S peau, s ombre, o contour ; os : W blanc casse, g ombre
+	local HB=("..........." "..........." "..........." "..........." "......oo..." ".....oSSo.." "CCCcoSSSSoo" "CCCcSSSSSSS" "CCCcSsSSSSo" "CCCcoSsSso." ".....oooo..")   # basse, paume ouverte
+	local HH=(".....oSo..." "....oSSSo.." "....oSSSSo." "...oSSSSSo." "CCCcSsSSSo." "CCCcSSSsSo." "CCCcoSSSo.." ".....ooo...")                               # levee, pour lancer
+	local BN=("WW....WW" "WWWWWWWW" "WWggggWW" "gg....gg")
+	lrgb() { case $1 in C) RGB="70;110;180";; c) RGB="45;75;130";; S) RGB="240;195;155";; s) RGB="205;150;115";; o) RGB="150;100;75";;
+		W) RGB="245;240;225";; g) RGB="185;180;165";; esac; }
+	local LP=()
+	lay() {  # lay x y lignes... : pose un dessin dans le calque
+		local x=$1 y=$2 l r=0 c ch; shift 2
+		for l in "$@"; do
+			for ((c = 0; c < ${#l}; c++)); do
+				ch=${l:$c:1}; [ "$ch" = . ] && continue
+				[ $((x + c)) -ge 0 ] && [ $((x + c)) -lt $W ] && [ $((y + r)) -ge 0 ] && [ $((y + r)) -lt 14 ] && { lrgb $ch; LP[$(((y + r) * W + x + c))]=$RGB; }
+			done
+			r=$((r + 1))
+		done
+	}
+	hand() { [ "$1" = haut ] && lay 0 0 "${HH[@]}" || lay 0 0 "${HB[@]}"; }   # hand haut|bas : la main, au bord gauche
+	bone() { lay $1 $2 "${BN[@]}"; }                                          # bone x y : l'os (en pixels)
 	local BLANK; BLANK=$(sp $W)
-	scene() { CW=$W; CV=("$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK"); }
+	scene() { LP=(); CW=$W; CV=("$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK" "$BLANK"); }
 	shot() {  # shot x variante : le decor, puis le chien par-dessus a la colonne x
-		local r c line f=() k d base=$(($2 * 126))
+		local r c line f=() k d ta tb base=$(($2 * 126))
 		for ((r = 0; r < 7; r++)); do
 			line=""
 			for ((c = 0; c < W; c++)); do
 				d=$((c - $1))
 				if [ $d -ge 0 ] && [ $d -lt 18 ] && [ -n "${V[$((base + r * 18 + d))]}" ]; then line+="${V[$((base + r * 18 + d))]}"; continue; fi
-				case "${CV[$((r + 7))]:$c:1}" in b) k=$'\033[1;37m';; h|t) k=$Y;; d) k=$D;; *) k="";; esac
+				# le calque de pixels (main, os), sous le chien
+				ta=${LP[$((r * 2 * W + c))]}; tb=${LP[$(((r * 2 + 1) * W + c))]}
+				if [ -n "$ta" ] && [ -n "$tb" ]; then line+=$'\033[38;2;'"$ta"$';48;2;'"${tb}m▀"$'\033[0m'; continue
+				elif [ -n "$ta" ]; then line+=$'\033[38;2;'"${ta}m▀"$'\033[0m'; continue
+				elif [ -n "$tb" ]; then line+=$'\033[38;2;'"${tb}m▄"$'\033[0m'; continue; fi
+				case "${CV[$((r + 7))]:$c:1}" in b) k=$'\033[1;37m';; t) k=$Y;; d) k=$D;; *) k="";; esac
 				line+="${k}${CV[$r]:$c:1}${N}"
 			done
 			f+=("$line")
 		done
 		FR+=("$(join "${f[@]}")")
 	}
-	hand() {  # hand haut|bas : la main qui sort du bord gauche
-		if [ "$1" = haut ]; then cvput 0 0 "__" h; cvput 1 0 "__)" h; cvput 2 0 "__)" h
-		else cvput 2 0 "__" h; cvput 3 0 "__)" h; cvput 4 0 "__)" h; fi
-	}
 	FR=()
 	# 1. il arrive par la droite, de profil, l'os dans la gueule
 	for ((x = 34, k = 0; x >= 7; x -= 2, k++)); do scene; hand bas; shot $x $((10 + k % 2)); done
 	# 2. il s'assoit face a nous, pose l'os, la main le prend
-	scene; hand bas; cvput 4 4 "o=o" b; shot 8 0
-	scene; hand bas; cvput 3 3 "o=o" b; shot 8 1
+	scene; hand bas; bone 3 9; shot 8 0                                   # l'os, pose devant la main
+	scene; hand bas; bone 4 3; shot 8 1                                   # la main le prend
 	# 3. la main se leve et lance l'os hors champ, a droite
-	scene; hand haut; cvput 0 3 "o=o" b; shot 8 0
-	for i in "0 7" "0 11" "0 15" "0 19" "0 23" "0 27" "1 31"; do
-		read -r oy ox <<< "$i"; scene; hand haut; cvput $oy $ox "o=o" b; shot 8 $((ox % 2))
+	scene; hand haut; bone 3 0; shot 8 0                                  # elle le leve
+	for i in "1 8" "0 12" "0 16" "0 20" "1 24" "3 28" "6 32"; do   # l'os vole en arc et sort a droite
+		read -r oy ox <<< "$i"; scene; hand haut; bone $ox $oy; shot 8 $((ox % 2))
 	done
 	# 4. il part le chercher de profil, hors champ
 	for ((x = 8, k = 0; x <= W; x += 3, k++)); do scene; shot $x $((4 + k % 2)); done
@@ -1033,12 +1126,107 @@ a_akita() {  # 15. un akita en pixel art rapporte l'os, la main le lance, il rev
 	done
 	H=7; DELAY=0.12; LOOPS=1
 }
+a_duel_px() {  # 16. duel de samourais en pixel art, sous la pleine lune
+	local PW=34 PH=14 PB=() PXR=() SPL=() SPW=() HALF=() wt t k lx rx lose i x y wx px ff
+	halfbig "$TOT"
+	# poses (18 x 14), tournees vers la droite, style ronin : longs cheveux et chignon (K, k), visage pale (S),
+	# kimono en nuances d'une seule couleur (A, ombre a, reflet l), ceinture nouee (O, b), hakama evase et plisse (H, h),
+	# sandales (o) ; katana : poignee T, garde g, lame L ; fourreau s
+	local ST=("....kKK..........." "...KKKKk.........." "..KKSSK..........." "..KKSS............" "..K.lAl..........." "..aAlAAAa........." ".aAAAAAAAa........" ".aaAbOOAaSTg......" ".aaHHHHHHa..LL...." "..HhHHhHH.....LL.." "..HhHHhHHH......LL" ".HHhHHHhHH........" ".HHhH..hHH........" "..oo....oo........")
+	local RU=(".......kKK........" "......KKKKk......." ".....KKKSS........" "...KKK.SS........." "......lAl........." ".....aAlAAa......." "....aAAAAAAa......" "LLLLgTSAbOOAa....." "....aaHHHHHHa....." "....HhHHhHHHh....." "...HHhHHHhHHHH...." "..HHh......hHHH..." ".HH...........HH.." ".oo...........oo..")
+	local SL=("....kKK..........." "...KKKKk.........." "..KKSSK..........." "..KKSS............" "..K.lAl..........." "..aAlAAAa........." ".aAAAAAAAa........" ".aaAbOOAaSTgLLLLLL" ".aaHHHHHHa........" "..HhHHhHH........." "..HhHHhHHH........" ".HHhHHHhHH........" ".HHhH..hHH........" "..oo....oo........")
+	local KN=(".................." ".................." ".................." "....kKK..........." "...KKKKk.........." "..KKSSK..........." "..KKSS............" "..K.lAl..........." "..aAlAAAa........." ".aAAAAAAAa........" ".aaAbOOAaa........" ".aHHHHHHHH........" ".HhHHhHHHHH......." "..oo...TgLLLLLLL..")
+	local FA=(".................." ".................." ".................." ".................." ".................." ".................." ".................." ".................." ".................." ".................." ".................." "kKKK.aAAAbOAHHhHH." "KKSSlAAAbOOHHhHHoo" "......TgLLLLLLL...")
+	local SH=("....kKK..........." "...KKKKk.........." "..KKSSK..........." "..KKSS............" "..K.lAl..........." "..aAlAAAa........." ".aAAAAAAAa........" ".aaAbOOAgT........" ".saHHHHHHa........" "s.HhHHhHH........." "..HhHHhHHH........" ".HHhHHHhHH........" ".HHhH..hHH........" "..oo....oo........")
+	local S2=("${SL[@]}") S3=("${SL[@]}"); S2[7]=".aaAbOOAaSTgLLL..."; S3[7]=".aaAbOOAaSTg......"   # la lame rentre dans le fourreau
+	# ids : bleu (gauche, vers la droite) 0-7, rouge (droite, vers la gauche) 10-17
+	px_def 0 ron_pal_b 0 "${ST[@]}"; px_def 1 ron_pal_b 0 "${RU[@]}"; px_def 2 ron_pal_b 0 "${SL[@]}"
+	px_def 3 ron_pal_b 0 "${KN[@]}"; px_def 4 ron_pal_b 0 "${FA[@]}"; px_def 5 ron_pal_b 0 "${SH[@]}"
+	px_def 6 ron_pal_b 0 "${S2[@]}"; px_def 7 ron_pal_b 0 "${S3[@]}"
+	px_def 10 ron_pal_r 1 "${ST[@]}"; px_def 11 ron_pal_r 1 "${RU[@]}"; px_def 12 ron_pal_r 1 "${SL[@]}"
+	px_def 13 ron_pal_r 1 "${KN[@]}"; px_def 14 ron_pal_r 1 "${FA[@]}"; px_def 15 ron_pal_r 1 "${SH[@]}"
+	px_def 16 ron_pal_r 1 "${S2[@]}"; px_def 17 ron_pal_r 1 "${S3[@]}"
+	local BGP=(); moon_bg
+	shot() { px_rows; FR+=("$(join "${PXR[@]}")"); }
+	FR=(); lose=$((RANDOM % 2))
+	# 1. face a face, immobiles
+	for ((t = 0; t < 12; t++)); do moon_scene $t 0; px_spr 0 -1 0; px_spr 10 17 0; shot; done   # pointes des lames face a face
+	# 2. ils s'elancent
+	for ((k = 1; k <= 8; k++)); do lx=$((-1 + k * 18 / 8)); rx=$((17 - k * 18 / 8)); moon_scene $((12 + k)) 0; px_spr 1 $lx 0; px_spr 11 $rx 0; shot; done
+	# 3. l'eclair : la lune eclate de blanc, un trait de lumiere
+	moon_scene 21 1; for ((x = 0; x < PW; x++)); do PB[$((7 * PW + x))]=$FLASH; done; px_spr 2 17 0; px_spr 12 -1 0; shot
+	# 4. dos a dos, immobiles
+	for ((t = 22; t < 28; t++)); do moon_scene $t 0; px_spr 2 17 0; px_spr 12 -1 0; shot; done
+	# 5. le perdant (au hasard) tombe a genoux, puis s'ecroule ; ton temps au-dessus de lui ; le vainqueur rengaine
+	if [ $lose = 0 ]; then ff=0; wx=-1; px=17; else ff=10; wx=17; px=-1; fi   # ff = sprites du perdant
+	local wf=$((10 - ff)) tx
+	[ $px -gt 8 ] && tx=$((PW - wt - 1)) || tx=1   # ton temps au-dessus du vaincu
+	for t in 28 29 30; do moon_scene $t 0; px_spr $((wf + 2)) $wx 0; px_spr $((ff + 3)) $px 0; shot; done
+	for t in 31 32; do moon_scene $t 0; px_spr $((wf + 2)) $wx 0; px_spr $((ff + 4)) $px 0; shot; done
+	for ((t = 33; t < 45; t++)); do
+		moon_scene $t 0
+		case $t in 33|34|35|36) k=2;; 37) k=6;; 38) k=7;; *) k=5;; esac; px_spr $((wf + k)) $wx 0   # la lame rentre peu a peu
+		[ $t = 39 ] && PB[$((7 * PW + wx + (wf == 0 ? 8 : 9)))]="250;220;80"      # clic du fourreau
+		px_spr $((ff + 4)) $px 0
+		[ $t -ge 34 ] && px_tot $tx 3 "245;200;60"
+		shot
+	done
+	H=7; DELAY=0.13; LOOPS=1
+}
+a_duel_img() {  # 17. duel avec ton image (wifi42_image.txt, cree par wifi42_image.py), sous la pleine lune
+	local f="$DIR/wifi42_image.txt"
+	[ -r "$f" ] || { H=99; FR=(); return; }                 # pas d'image : l'animation ne tient pas, on passe
+	local PW=34 PH=14 PB=() PXR=() SPL=() SPW=() HALF=() wt l y x e c out0="" out1="" IW=0 t k lose wf ff wx px tx BGP=()
+	halfbig "$TOT"
+	# l'image (vers la droite) et sa copie miroir recoloree en rouge (rouge et bleu echanges)
+	local ROWS=(); while IFS= read -r l; do ROWS+=("$l"); done < "$f"
+	set -- ${ROWS[0]}; IW=$#
+	for ((y = 0; y < ${#ROWS[@]}; y++)); do
+		set -- ${ROWS[$y]}
+		for ((x = 0; x < IW; x++)); do
+			eval "c=\${$((x + 1))}"; [ "$c" = "......" ] && continue
+			out0+="$x,$y,$((16#${c:0:2}));$((16#${c:2:2}));$((16#${c:4:2})) "
+			out1+="$((IW - 1 - x)),$y,$((16#${c:4:2}));$((16#${c:2:2}));$((16#${c:0:2})) "
+		done
+	done
+	SPL[0]=$out0; SPL[1]=$out1                                 # 0 = bleu (gauche), 1 = rouge (droite)
+	tilt() {  # tilt id x penche(0..) sens(-1/1) enfonce : il bascule et s'enfonce dans le sol
+		local e dx dy r X Y
+		for e in ${SPL[$1]}; do
+			dx=${e%%,*}; r=${e#*,}; dy=${r%%,*}
+			X=$(($2 + dx + $4 * (13 - dy) * $3 / 6)); Y=$((dy + $5))
+			[ $X -ge 0 ] && [ $X -lt $PW ] && [ $Y -ge 0 ] && [ $Y -lt 13 ] && PB[$((Y * PW + X))]=${r#*,}
+		done
+	}
+	moon_bg
+	shot() { px_rows; FR+=("$(join "${PXR[@]}")"); }
+	FR=(); lose=$((RANDOM % 2))
+	local LX=1 RX=$((PW - IW - 1))
+	# 1. face a face
+	for ((t = 0; t < 12; t++)); do moon_scene $t 0; px_spr 0 $LX 0; px_spr 1 $RX 0; shot; done
+	# 2. ils foncent l'un vers l'autre et se croisent
+	for ((k = 1; k <= 8; k++)); do moon_scene $((12 + k)) 0; px_spr 0 $((LX + k * (RX - LX) / 8)) 0; px_spr 1 $((RX - k * (RX - LX) / 8)) 0; shot; done
+	# 3. l'eclair
+	moon_scene 21 1; for ((x = 0; x < PW; x++)); do PB[$((7 * PW + x))]=$FLASH; done; px_spr 0 $RX 0; px_spr 1 $LX 0; shot
+	# 4. dos a dos
+	for ((t = 22; t < 28; t++)); do moon_scene $t 0; px_spr 0 $RX 0; px_spr 1 $LX 0; shot; done
+	# 5. le perdant (au hasard) bascule et s'enfonce ; ton temps au-dessus de lui
+	if [ $lose = 0 ]; then ff=0; px=$RX; wf=1; wx=$LX; k=1; tx=$((PW - wt - 1)); else ff=1; px=$LX; wf=0; wx=$RX; k=-1; tx=1; fi
+	local P=0 D=0
+	for ((t = 28; t < 44; t++)); do
+		moon_scene $t 0; px_spr $wf $wx 0
+		[ $P -lt 4 ] && P=$((P + 1)) || { [ $D -lt 8 ] && D=$((D + 2)); }
+		tilt $ff $px $P $k $D
+		[ $t -ge 34 ] && px_tot $tx 1 "245;200;60"
+		shot
+	done
+	H=7; DELAY=0.13; LOOPS=1
+}
 ANIMS=(a_rocket a_coffee a_snail a_boat a_slot a_cat
-	a_glouton a_blocs a_matrix a_fireworks a_pong a_aquarium a_tetromino a_duel a_akita)
+	a_glouton a_blocs a_matrix a_fireworks a_pong a_aquarium a_tetromino a_duel a_akita a_duel_px a_duel_img)
 
 # ---------- 3. jouer l'animation a droite des lignes qu'elle recouvre ----------
 ROW=2
-vlen() { local x; x=$(printf '%s' "$1" | sed $'s/\033\\[[0-9;]*m//g'); echo ${#x}; }
 fits() {  # prepare l'animation $1 et dit si elle tient a l'ecran
 	local line r w=18
 	LOOPFROM=0; UNTIL=0
