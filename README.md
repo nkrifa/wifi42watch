@@ -2,7 +2,7 @@
 
 Petit outil macOS qui mesure le temps passé connecté au Wi-Fi de 42 Paris
 (par défaut le réseau `42Paris`) et l'affiche dans le terminal : un tableau de
-bord à gauche, une animation ASCII tirée au hasard à droite, qui se termine
+bord à gauche, une animation (ASCII ou pixel art) tirée au hasard à droite, qui se termine
 toujours en affichant ton temps du jour.
 
 ```
@@ -87,10 +87,32 @@ animation ne tient pas, la suivante est essayée.
 | 11 | Pong | échange de 3 à 11 coups, tirs directs ou à rebonds, vitesse au hasard ; « BUT ! » puis ton temps |
 | 12 | Aquarium | poissons et bulles |
 | 13 | Tetrominos | des pièces de 4 cases tombent dans un ordre au hasard et construisent ton temps |
-| 14 | Duel | deux samouraïs en ASCII dans les hautes herbes ; l'un s'écroule, ton temps au-dessus de lui ; le vainqueur rengaine |
-| 15 | Akita | en pixel art : il rapporte l'os, la main le lance, il revient en tirant ton temps |
-| 16 | Duel sous la lune | en pixel art : deux rōnin (indigo et cramoisi) sous la pleine lune ; éclair, le vaincu s'écroule, le vainqueur rengaine |
-| 17 | Duel avec ton image | comme le 16, avec une image de ton choix (voir plus bas) ; sautée si aucune image n'est convertie |
+| 14 | Akita | en pixel art : il rapporte l'os, la main le lance, il revient en tirant ton temps |
+| 15 | Duel sous la lune | en pixel art : deux rōnin (indigo et cramoisi) sous la pleine lune ; éclair, le vaincu s'écroule, le vainqueur rengaine |
+| 16 | Duel avec ton image | comme le 15, avec une image de ton choix (voir plus bas) ; sautée si aucune image n'est convertie |
+
+### Les mêmes en pixel art, en 4 styles (17 à 48)
+
+Les animations 1 à 6, 11 et 12 sont refaites en pixel art (couleur 24 bits),
+chacune dans 4 styles. Le code est dans `wifi42_pixel.sh`.
+
+| Style | Rendu |
+|---|---|
+| Glouton | couleurs vives et plates, contour noir, arène encadrée avec un titre et un score |
+| Akita | couleurs naturelles, ombres simples, contour brun |
+| Lune | la nuit : lune, étoiles, couleurs au clair de lune |
+| Réaliste | ciel de crépuscule en dégradé, collines, reflets en haut et ombres en bas de chaque sprite |
+
+| Animation | Glouton | Akita | Lune | Réaliste |
+|---|---|---|---|---|
+| Fusée | 17 | 18 | 19 | 20 |
+| Mug | 21 | 22 | 23 | 24 |
+| Escargot | 25 | 26 | 27 | 28 |
+| Voilier | 29 | 30 | 31 | 32 |
+| Machine à sous | 33 | 34 | 35 | 36 |
+| Chat | 37 | 38 | 39 | 40 |
+| Pong | 41 | 42 | 43 | 44 |
+| Aquarium | 45 | 46 | 47 | 48 |
 
 ## Réglages
 
@@ -104,7 +126,7 @@ animation ne tient pas, la suivante est essayée.
   (format `AAAA-MM minutes commentaire`). Il est compté dans les totaux du
   mois, pas dans les moyennes.
 
-- **Image du duel n° 17** : `./wifi42_image.py ton_image.png` convertit le
+- **Image du duel n° 16** : `./wifi42_image.py ton_image.png` convertit le
   personnage d'une image PNG (sur fond uni) en pixels dans `wifi42_image.txt`
   (exclu du dépôt). Son adversaire est la même image, retournée et recolorée.
 
@@ -115,9 +137,10 @@ animation ne tient pas, la suivante est essayée.
   versions récentes de macOS (Sonoma et après), cette commande peut ne plus
   donner le nom du réseau sans autorisation de localisation : le suivi ne
   compte alors plus rien.
-- Les animations utilisent des caractères Unicode (blocs `▀ █ ▄`) ; l'akita
-  utilise aussi la couleur 24 bits (iTerm2, VS Code, Terminal récent).
+- Les animations utilisent des caractères Unicode (blocs `▀ █ ▄`) ; les
+  animations en pixel art utilisent aussi la couleur 24 bits (iTerm2, VS Code, Terminal récent).
 - Les images de chaque animation sont calculées avant d'être jouées : le
-  démarrage prend de quelques centièmes de seconde à environ 2 secondes.
+  démarrage prend de quelques centièmes de seconde à environ 2 secondes
+  (jusqu'à 3 secondes pour un long échange de pong en pixel art).
 - `wifi42.log` et `wifi42_ajustements.txt` sont des données personnelles :
   ils sont exclus du dépôt par `.gitignore`.

@@ -4,7 +4,7 @@
 # Usage : wifi42_watch.sh --live   mode direct (ce que fait wifi42watch)
 #         wifi42_watch.sh --demo   enchaine toutes les animations sans pause (wifi42demo)
 #         wifi42_watch.sh          un seul affichage, animation au hasard
-#         wifi42_watch.sh 3        force l'animation n°3 (1 a 17)
+#         wifi42_watch.sh 3        force l'animation n°3 (1 a 48)
 DIR="${WIFI42_DIR:-$(cd "$(dirname "$0")" && pwd)}"
 LOG="$DIR/wifi42.log"
 export LC_ALL=fr_FR.UTF-8
@@ -891,111 +891,7 @@ moon_scene() {  # moon_scene t eclair(0/1) : PB = decor anime
 	for ((x = 0; x < PW; x++)); do [ $(((x + $1) % 5)) = 0 ] && PB[$((12 * PW + x))]="85;150;70"; done
 	for i in 0 1 2; do x=$(((30 - $1 * 2 + i * 11) % 34)); [ $x -lt 0 ] && x=$((x + 34)); PB[$(((((i * 4 + $1 / 2) % 11) + 1) * PW + x))]="235;160;195"; done
 }
-a_duel() {  # 14. duel de samourais : immobiles, ils s'elancent, se croisent... l'un s'ecroule
-	local W=34 k t lx rx lose i petals pr pc
-	# sprites (5 lignes) : g = samourai de gauche (regarde a droite), d = celui de droite
-	local GS=("  ^" "  O" " /|\\==K" "  |" " / \\") DS=("    ^" "    O" "K==/|\\" "    |" "   / \\")
-	local GR=("  ^" "  O" " /|\\==K" " /|" "/  \\") DR=("    ^" "    O" "K==/|\\" "    |\\" "   /  \\")
-	local GB=("  ^" "  O" " /|\\" "  |B" " / \\B") DB=("   ^" "   O" "  /|\\" "  F|" " F/ \\")      # apres le coup, lame basse
-	local KN=("" "  ^" "  O" " /|\\" " _/\\_") KD=("" "   ^" "   O" "  /|\\" " _/\\_")             # a genoux
-	local FL=("" "" "" "" " K==K >-|-O") FD=("" "" "" "" " O-|-< K==K")                                # au sol
-	sprite() {  # sprite colonne couleur(lettre) lignes... : pose un samourai dans le canevas
-		# le katana ( = et - , ou B et F pour une lame basse \ et / ) est colorie a part (s = acier)
-		local x=$1 cl=$2 r=0 l t; shift 2
-		for l in "$@"; do
-			if [ -n "$l" ]; then   # remplacements en bash (pas de sed : beaucoup plus rapide)
-				t=${l//B/\\}; t=${t//F//}; t=${t//K/-}; put $r $x "$t"
-				t=${l//[=BFK]/s}; t=${t//[^ s]/$cl}; put $((r + 7)) $x "$t"
-			fi
-			r=$((r + 1))
-		done
-	}
-	shot() {  # canevas (7 lignes + 7 lignes de couleurs) -> image ; c = bleu ciel, r = rouge, y = jaune, p = violet, d = gris
-		local r c line f=() k
-		for ((r = 0; r < 7; r++)); do
-			line=""
-			for ((c = 0; c < W; c++)); do
-				case "${CV[$((r + 7))]:$c:1}" in s) k=$'\033[1;37m';; c) k=$C;; r) k=$R;; y) k=$Y;; p) k=$M;; d) k=$D;; g) k=$G;; *) k="";; esac
-				line+="${k}${CV[$r]:$c:1}${N}"
-			done
-			f+=("$line")
-		done
-		FR+=("$(join "${f[@]}")")
-	}
-	local GT=0 G1='\|/|\\|/||\|/\\||/|\|//|\||\|/\|/|\|' G2='|\|/||/\|\|/|\\|/|/\|\|/|\\|/||\|/'
-	local T1=" ,  '   , |  '  ,   |  ,  '  |  ,  " T2="  ' ,  |   ,  '  , |   '  ,  |  ' ,"
-	local GG; GG=$(rep g $W)
-	ground() {  # hautes herbes qui ondulent au vent (2 lignes, vert), derriere les samourais
-		local g t
-		[ $((GT % 2)) = 0 ] && { g=$G1; t=$T1; } || { g=$G2; t=$T2; }
-		g="$g$g"; t="$t$t"; put 5 0 "${g:0:$W}"; put 12 0 "$GG"
-		put 4 0 "${t:0:$W}"; put 11 0 "$GG"
-		GT=$((GT + 1))
-	}
-	local HALF=() wt
-	halfbig "$TOT"
-	overtime() {  # overtime colonne : ton temps en petits blocs (jaune), au-dessus de celui qui est tombe
-		local r
-		for r in 0 1 2; do put $((r + 1)) $1 "${HALF[$r]}"; put $((r + 8)) $1 "$(rep y $wt)"; done
-	}
-	FR=(); CW=$W; lose=$((RANDOM % 2))   # 0 : celui de gauche tombe, 1 : celui de droite
-	# 1. face a face, immobiles ; des petales de cerisier passent entre eux
-	petals=("0 14" "1 20" "2 11")
-	for ((t = 0; t < 12; t++)); do
-		cv_init 14; ground
-		sprite 1 c "${GS[@]}"; sprite 26 r "${DS[@]}"
-		for i in "${petals[@]}"; do
-			read -r pr pc <<< "$i"; pr=$(((pr + t / 2) % 5)); pc=$((pc - t))
-			[ $pc -ge 8 ] && [ $pc -le 25 ] && { put $pr $pc "*"; put $((pr + 7)) $pc "p"; }
-		done
-		shot
-	done
-	# 2. ils s'elancent en meme temps
-	for ((k = 1; k <= 8; k++)); do
-		lx=$((1 + k * 3)); rx=$((26 - k * 3))
-		cv_init 14; ground
-		if [ $k = 4 ]; then           # ils se croisent : l'eclair des lames
-			put 2 6 "$(rep '=' 22)"; put 9 6 "$(rep y 22)"
-			put 1 15 "\\"; put 3 16 "/"; put 8 15 "y"; put 10 16 "y"
-		else
-			if [ $k -lt 4 ]; then sprite $lx c "${GR[@]}"; sprite $rx r "${DR[@]}"
-			else sprite $rx r "${DB[@]}"; sprite $lx c "${GB[@]}"; fi
-		fi
-		shot
-	done
-	# 3. dos a dos, immobiles... le temps s'arrete
-	for ((t = 0; t < 8; t++)); do cv_init 14; ground; sprite 3 r "${DB[@]}"; sprite 25 c "${GB[@]}"; shot; done
-	# 4. l'un des deux s'ecroule ; le vainqueur range son katana dans son fourreau
-	local SG=("K==K" "K==K" "K=K" "KK" "K" "" "") SD=("K==K" "K==K" "K=K" "KK" "K" "" "")
-	winner() {  # winner t : le vainqueur, lame basse puis rangement (la lame rentre dans le fourreau)
-		local k=$(($1 - 3))
-		if [ $1 -lt 3 ]; then
-			[ $lose = 0 ] && sprite 3 r "${DB[@]}" || sprite 25 c "${GB[@]}"; return
-		fi
-		[ $k -gt 6 ] && k=6
-		if [ $lose = 0 ]; then              # rouge, a gauche, regarde vers la gauche : fourreau a droite
-			sprite 2 r "    ^" "    O" "   /|\\" "$(printf '%4s' "${SD[$k]}")|" "   / \\"
-			[ $k = 5 ] && { put 3 5 "*"; put 10 5 "y"; }      # clic !
-		else                                # bleu, a droite, regarde vers la droite
-			sprite 25 c "  ^" "  O" " /|\\" "  |${SG[$k]}" " / \\"
-			[ $k = 5 ] && { put 3 28 "*"; put 10 28 "y"; }
-		fi
-	}
-	for ((t = 0; t < 14; t++)); do
-		cv_init 14; ground
-		winner $t
-		if [ $lose = 0 ]; then              # le samourai de gauche (bleu) est maintenant a droite
-			if [ $t -lt 3 ]; then sprite 25 c "${KN[@]}"; else sprite 22 c "${FL[@]}"; fi
-			[ $t -ge 4 ] && overtime $((W - wt - 1))
-		else
-			if [ $t -lt 3 ]; then sprite 3 r "${KD[@]}"; else sprite 0 r "${FD[@]}"; fi
-			[ $t -ge 4 ] && overtime 0
-		fi
-		shot
-	done
-	H=7; DELAY=0.15; LOOPS=1
-}
-a_akita() {  # 15. un akita en pixel art rapporte l'os, la main le lance, il revient en tirant ton temps
+a_akita() {  # 14. un akita en pixel art rapporte l'os, la main le lance, il revient en tirant ton temps
 	local W=34 x k t s r i c HALF=() wt ox oy
 	halfbig "$TOT"
 	# pixel art 16 x 14 (2 pixels par case avec le demi-bloc) ; . = transparent
@@ -1126,7 +1022,7 @@ a_akita() {  # 15. un akita en pixel art rapporte l'os, la main le lance, il rev
 	done
 	H=7; DELAY=0.12; LOOPS=1
 }
-a_duel_px() {  # 16. duel de samourais en pixel art, sous la pleine lune
+a_duel_px() {  # 15. duel de samourais en pixel art, sous la pleine lune
 	local PW=34 PH=14 PB=() PXR=() SPL=() SPW=() HALF=() wt t k lx rx lose i x y wx px ff
 	halfbig "$TOT"
 	# poses (18 x 14), tournees vers la droite, style ronin : longs cheveux et chignon (K, k), visage pale (S),
@@ -1173,7 +1069,7 @@ a_duel_px() {  # 16. duel de samourais en pixel art, sous la pleine lune
 	done
 	H=7; DELAY=0.13; LOOPS=1
 }
-a_duel_img() {  # 17. duel avec ton image (wifi42_image.txt, cree par wifi42_image.py), sous la pleine lune
+a_duel_img() {  # 16. duel avec ton image (wifi42_image.txt, cree par wifi42_image.py), sous la pleine lune
 	local f="$DIR/wifi42_image.txt"
 	[ -r "$f" ] || { H=99; FR=(); return; }                 # pas d'image : l'animation ne tient pas, on passe
 	local PW=34 PH=14 PB=() PXR=() SPL=() SPW=() HALF=() wt l y x e c out0="" out1="" IW=0 t k lose wf ff wx px tx BGP=()
@@ -1222,8 +1118,11 @@ a_duel_img() {  # 17. duel avec ton image (wifi42_image.txt, cree par wifi42_ima
 	done
 	H=7; DELAY=0.13; LOOPS=1
 }
+# animations en pixel art en 4 styles (glouton, akita, lune, realiste) : voir wifi42_pixel.sh
+. "$DIR/wifi42_pixel.sh"
 ANIMS=(a_rocket a_coffee a_snail a_boat a_slot a_cat
-	a_glouton a_blocs a_matrix a_fireworks a_pong a_aquarium a_tetromino a_duel a_akita a_duel_px a_duel_img)
+	a_glouton a_blocs a_matrix a_fireworks a_pong a_aquarium a_tetromino a_akita a_duel_px a_duel_img)
+for _s in rocket mug snail boat slot cat pong aqua; do for _y in g a l r; do ANIMS+=("a_${_s}_${_y}"); done; done; unset _s _y
 
 # ---------- 3. jouer l'animation a droite des lignes qu'elle recouvre ----------
 ROW=2
