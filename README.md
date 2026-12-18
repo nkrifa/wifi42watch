@@ -59,6 +59,7 @@ Pour désinstaller : `./install.sh --remove` (le journal est gardé).
 | `wifi42 -m` | total par mois (`-m 3` : les 3 derniers mois) |
 | `wifi42watch` | tableau de bord en continu, une animation à chaque mise à jour (Ctrl+C pour quitter) |
 | `wifi42demo` | enchaîne toutes les animations sans pause, puis recommence (Ctrl+C pour quitter) |
+| `wifi42demo 30` | la même chose, en commençant à l'animation n° 30 |
 | `wifi42_watch.sh 5` | un seul affichage, avec l'animation n° 5 |
 
 `wifi42watch` se redessine quand le journal change (chaque minute de présence),

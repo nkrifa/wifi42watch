@@ -3,6 +3,7 @@
 # Lance en continu par : wifi42_watch.sh --live   (alias wifi42watch)
 # Usage : wifi42_watch.sh --live   mode direct (ce que fait wifi42watch)
 #         wifi42_watch.sh --demo   enchaine toutes les animations sans pause (wifi42demo)
+#         wifi42_watch.sh --demo 30  la meme, en commencant a l'animation n°30 (wifi42demo 30)
 #         wifi42_watch.sh          un seul affichage, animation au hasard
 #         wifi42_watch.sh 3        force l'animation n°3 (1 a 48)
 DIR="${WIFI42_DIR:-$(cd "$(dirname "$0")" && pwd)}"
@@ -13,13 +14,15 @@ export LC_ALL=fr_FR.UTF-8
 # wifi42_watch.sh --live [n] : redessine quand le journal change, a chaque minute,
 # ou quand le panneau change de taille. Ctrl+C pour quitter.
 if [ "$1" = "--demo" ]; then
-	# wifi42_watch.sh --demo : enchaine toutes les animations, l'une apres l'autre, sans attendre.
+	# wifi42_watch.sh --demo [n] : enchaine toutes les animations, l'une apres l'autre, sans attendre,
+	# en commencant a la n (1 par defaut) ; apres la derniere, on recommence a la 1.
 	printf '\033[?1049h\033[?25l\033[2J'
 	trap 'printf "\033[?25h\033[?1049l"; exit 0' INT TERM
 	trap 'printf "\033[2J"' WINCH
 	n=1
+	case "$2" in '' ) ;; *[!0-9]* | 0*) echo "usage : $0 --demo [numero >= 1]" >&2; exit 1;; *) n=$2;; esac
 	while :; do
-		WIFI42_LIVE=1 WIFI42_DEMO=1 "$0" "$n"
+		WIFI42_LIVE=1 WIFI42_DEMO=1 bash "$0" "$n"
 		[ $? = 3 ] && n=1 || n=$((n + 1))   # 3 = plus d'animation : on recommence a la 1
 	done
 fi
@@ -36,7 +39,7 @@ if [ "$1" = "--live" ]; then
 			|| { [ "$min" != "$lastmin" ] && [ $(( $(date +%s) - mt )) -gt 90 ]; }; then
 			[ -n "$resized" ] && printf '\033[2J'
 			resized=""; last=$mt; lastmin=$min
-			WIFI42_LIVE=1 "$0" "$@"
+			WIFI42_LIVE=1 bash "$0" "$@"
 		fi
 		sleep 1
 	done

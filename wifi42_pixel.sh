@@ -285,38 +285,60 @@ sub_snail() {
 
 # ---------- 4. voilier : heurte un iceberg, le mat casse, il coule par l'avant, la voile ressort avec ton temps ----------
 sub_boat() {
-	mat() { case $1 in W) RGB="240;240;235";; M) RGB="125;85;45";; H) RGB="175;60;50";; I) RGB="230;245;255";; A) RGB="40;110;190";;
-		L) RGB="150;200;240";; B) RGB="205;230;255";; K) RGB="60;40;40";; esac; }
+	mat() { case $1 in W) RGB="245;245;240";; C) RGB="240;225;190";; M) RGB="125;85;45";; R) RGB="220;50;50";; D) RGB="195;145;85";;
+		H) RGB="170;45;40";; G) RGB="240;240;232";; I) RGB="230;245;255";; A) RGB="40;110;190";;
+		L) RGB="150;200;240";; B) RGB="205;230;255";; K) RGB="60;40;40";; F) RGB="240;248;255";; E) RGB="90;160;220";; N) RGB="18;52;110";; esac; }
 	TITLE="VOILIER"; DELAY=0.12
-	sty_def 0 0 "....M......." "....MW......" "....MWW....." "....MWWW...." "....MWWWW..." "....MWWWWw.." "oHHHHHHHHHHo" ".oHHHHHHHHo." "..oHHHHHHo.."
-	sty_def 1 0 "............" "............" "............" "............" "............" "....M......." "oHHHHHHHHHHo" ".oHHHHHHHHo." "..oHHHHHHo.."
-	sty_def 2 0 "WWWWw" "MMMMMMM"
-	sty_def 3 0 "...o..." "..oIo.." ".oIIio." ".oIIIio" "oIIIiio" "oIIIIIo" "oIiIIIo"
+	local HULL=("oDDDDDDDDDDDDDDDo" "oGGGGGGGGGGGGGGGo" ".oHHHHHHHHHHHHHo." "..ohhhhhhhhhhho..")
+	sty_def 0 0 "........MRr......" ".......WM.C......" "......WwM.CC....." ".....WWwM.CCc...." "....WWWwM.CCCc..." "...WWWWwM.CCCCc.." "${HULL[@]}"
+	sty_def 1 0 "................." "................." "................." "................." "................." "........M........" "${HULL[@]}"
+	sty_def 2 0 "..WWWWwwCCc" "MMMMMMMMMMR"
+	sty_def 3 0 "....o..." "...oIo.." "..oIIio." "..oIIIio" ".oIIIiio" ".oIIIIio" "oIIiIIIo" "oIIIIiIo"
 	sty_bg dehors A
-	local x k t y=$((GY - 8)) ix=$((PW - 8)) ty=$(((PH - 6) / 2)) tx=$(((PW - wt) / 2)) sy c r
+	local x k t y=$((GY - 12)) ix=$((PW - 9)) ty=$(((PH - 6) / 2)) tx=$(((PW - wt) / 2)) sy c r
 	sty_mat A; local WA=$RGB; sty_mat a; local WD=$RGB; sty_mat L; local WV=$RGB; sty_mat B; local BU=$RGB; sty_mat W; local SA=$RGB; sty_mat M; local MA=$RGB
-	water() {  # la mer (3 lignes), vagues qui bougent
-		local x r
-		for ((r = GY - 1; r <= GY; r++)); do for ((x = 0; x < PW; x++)); do sty_set $x $r "$WD"; done; done
-		for ((x = 0; x < PW; x++)); do [ $(((x + $1) % 4)) = 0 ] && sty_set $x $((GY - 2)) "$WV" || sty_set $x $((GY - 2)) "$WA"; done
+	local SF=$((GY - 2))   # ligne de la surface
+	[ "$STY" = g ] && { y=$((GY - 9)); SF=$GY; }   # arene basse : la surface est la derniere ligne
+	sty_mat F; local WF=$RGB; sty_mat N; local WN=$RGB
+	sty_mat E; local WE=$RGB
+	waves() {  # des rouleaux de 2 pixels qui avancent vers la gauche, ecume a l'avant, reflets dessous
+		local x p r1=$(((SF - 2) * PW)) r2=$(((SF - 1) * PW)) r3=$((SF * PW)) r4=$(((SF + 1) * PW)) all=$2
+		for ((x = 0; x < PW; x++)); do
+			p=$(((x + $1) % 12))
+			case $p in   # colonne du rouleau, de haut en bas : 2 pixels au-dessus de la surface, puis la surface
+				1) PB[$((r2 + x))]=$WF; PB[$((r3 + x))]=$WE;;
+				2) PB[$((r1 + x))]=$WF; PB[$((r2 + x))]=$WE; PB[$((r3 + x))]=$WE;;
+				3) PB[$((r1 + x))]=$WF; PB[$((r2 + x))]=$WV; PB[$((r3 + x))]=$WE;;
+				4) PB[$((r1 + x))]=$WV; PB[$((r2 + x))]=$WE; PB[$((r3 + x))]=$WA;;
+				5) PB[$((r2 + x))]=$WE; PB[$((r3 + x))]=$WA;;
+				6 | 7) PB[$((r2 + x))]=$WA; PB[$((r3 + x))]=$WA;;
+				*) if [ -n "$all" ]; then [ $(((x + $1 / 2) % 5)) = 0 ] && PB[$((r3 + x))]=$WE || PB[$((r3 + x))]=$WA
+					else PB[$((r3 + x))]=$WA; fi;;
+			esac
+			[ $SF -lt $GY ] || continue
+			[ $(((x - $1 + 96) % 9)) -lt 2 ] && PB[$((r4 + x))]=$WE || PB[$((r4 + x))]=$WD   # reflets sous la surface
+		done
+		[ $((SF + 1)) -lt $GY ] && for ((x = GY * PW; x < PH * PW; x++)); do PB[$x]=$WN; done
 	}
-	for ((x = 0, t = 0; x <= ix - 11; x++, t++)); do sty_frame; px_spr 3 $ix $((GY - 6)); px_spr 0 $x $((y + t % 2)); water $t; sty_shot; done   # il avance
-	sty_frame; for ((c = 0; c < PW * PH; c++)); do PB[$c]="255;255;255"; done; sty_shot                                                       # CRAC !
-	x=$((ix - 11))
-	for t in 0 1 2; do sty_frame; px_spr 3 $ix $((GY - 6)); px_spr 1 $x $y; px_spr 2 $((x - 6 + t)) $((GY - 3 + t / 2)); water $t; sty_shot; done   # le mat tombe
-	for ((k = 1; k <= 6; k++)); do sty_frame; px_spr 3 $ix $((GY - 6)); sty_vshear 1 $x $y $k 0; px_spr 2 $((x - 4)) $((GY - 2)); water $k; sty_shot; done   # l'avant plonge
-	for ((k = 1; k <= 8; k++)); do                                                                                               # il coule
-		sty_frame; px_spr 3 $ix $((GY - 6)); sty_vshear 1 $x $y 6 $k; water $k
-		sty_set $((x + 8)) $((GY - 2 - k % 3)) "$BU"; sty_set $((x + 5)) $((GY - 3 - (k + 1) % 3)) "$BU"; sty_shot
+	back() { waves $1 1; px_spr 3 $ix $((GY - 7)); }   # la mer derriere le bateau, et l'iceberg
+	front() { waves $1; }                              # devant : les rouleaux passent devant la coque
+	for ((x = -8, t = 0; x <= ix - 14; x++, t++)); do sty_frame; back $t; px_spr 0 $x $((y + t / 2 % 2)); front $t; sty_shot; done   # il avance
+	sty_frame; for ((c = 0; c < PW * PH; c++)); do PB[$c]="255;255;255"; done; sty_shot                                                     # CRAC !
+	x=$((ix - 14))
+	for t in 0 1 2; do sty_frame; back $t; px_spr 1 $x $y; px_spr 2 $((x - 3 - t * 2)) $((y + 3 + t * 2)); front $t; sty_shot; done   # le mat tombe
+	for ((k = 1; k <= 6; k++)); do sty_frame; back $k; sty_vshear 1 $x $y $k 0; px_spr 2 $((x - 7)) $((GY - 3)); front $k; sty_shot; done   # l'avant plonge
+	for ((k = 1; k <= 9; k++)); do                                                                                               # il coule
+		sty_frame; back $k; sty_vshear 1 $x $y 6 $k; front $k
+		sty_set $((x + 10)) $((GY - 2 - k % 3)) "$BU"; sty_set $((x + 6)) $((GY - 3 - (k + 1) % 3)) "$BU"; sty_shot
 	done
-	for ((sy = GY + 1; sy >= ty - 1; sy--)); do                                                                                  # la voile ressort avec ton temps
-		sty_frame; px_spr 3 $ix $((GY - 6))
-		for ((r = sy; r < sy + 8; r++)); do sty_set $((tx - 2)) $r "$MA"; for ((c = tx - 1; c < tx + wt + 1; c++)); do sty_set $c $r "$SA"; done; done
-		sty_mat K; sty_tot $tx $((sy + 1)) "$RGB"; water $sy; sty_shot
-	done
-	for t in 1 2 3 4; do sty_frame; px_spr 3 $ix $((GY - 6))
-		for ((r = ty - 1; r < ty + 7; r++)); do sty_set $((tx - 2)) $r "$MA"; for ((c = tx - 1; c < tx + wt + 1; c++)); do sty_set $c $r "$SA"; done; done
-		sty_mat K; sty_tot $tx $ty "$RGB"; water $t; sty_shot; done
+	sail() {  # la voile avec ton temps, son mat a gauche ; $1 = ligne du haut
+		local r c
+		for ((r = $1 - 1; r < $1 + 8; r++)); do sty_set $((tx - 2)) $r "$MA"; done
+		for ((r = $1; r < $1 + 8; r++)); do for ((c = tx - 1; c < tx + wt + 1; c++)); do sty_set $c $r "$SA"; done; done
+		sty_mat K; sty_tot $tx $(($1 + 1)) "$RGB"
+	}
+	for ((sy = GY + 1; sy >= ty - 1; sy--)); do sty_frame; back $sy; sail $sy; front $sy; sty_shot; done    # la voile ressort avec ton temps
+	for t in 1 2 3 4 5; do sty_frame; back $t; sail $((ty - 1)); front $t; sty_shot; done
 }
 
 # ---------- 5. machine a sous : guirlande, levier, rouleaux qui s'arretent ; pieces au-dela de 8h ----------
